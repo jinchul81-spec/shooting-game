@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>우주 우주선 슈팅 게임</title>
+  <title>미니게임 허브 - 우주 침략자 퇴치전</title>
   <style>
     :root {
       --bg-color: #090d16;
@@ -11,6 +11,7 @@
       --accent-color: #38bdf8;
       --danger-color: #f43f5e;
       --text-color: #f8fafc;
+      --muted-color: #94a3b8;
       --border-color: #334155;
     }
 
@@ -22,7 +23,7 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
       background-color: var(--bg-color);
       color: var(--text-color);
       min-height: 100vh;
@@ -30,6 +31,36 @@
       flex-direction: column;
       align-items: center;
       padding: 16px;
+    }
+
+    .game-nav {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      flex: 1;
+      min-width: 82px;
+      padding: 9px 6px;
+      text-align: center;
+      background-color: var(--card-color);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      color: var(--muted-color);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .nav-link.active {
+      background-color: var(--accent-color);
+      color: #090d16;
+      border-color: var(--accent-color);
     }
 
     header {
@@ -44,7 +75,7 @@
 
     header p {
       font-size: 13px;
-      color: #94a3b8;
+      color: var(--muted-color);
     }
 
     .game-container {
@@ -54,7 +85,7 @@
       border: 1px solid var(--border-color);
       border-radius: 16px;
       padding: 12px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -88,7 +119,6 @@
       display: block;
     }
 
-    /* 모바일 터치 조작 버튼 */
     .touch-controls {
       width: 100%;
       display: grid;
@@ -123,10 +153,12 @@
       background-color: #fb7185;
     }
 
-    /* 게임 오버 / 시작 레이어 */
     .overlay {
       position: absolute;
-      top: 0; left: 0; width: 100%; height: 100%;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
       background: rgba(2, 6, 23, 0.85);
       display: flex;
       flex-direction: column;
@@ -150,9 +182,31 @@
       color: #090d16;
       cursor: pointer;
     }
+
+    .ad-banner {
+      width: 100%;
+      max-width: 420px;
+      margin-top: 16px;
+      min-height: 80px;
+      background-color: var(--card-color);
+      border: 1px dashed var(--border-color);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted-color);
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
+
+  <nav class="game-nav">
+    <a href="https://jinchul81-spec.github.io/" class="nav-link">⚫⚪ AI 바둑</a>
+    <a href="#" class="nav-link active">🚀 우주 슈팅</a>
+    <a href="https://jinchul81-spec.github.io/omok-game/" class="nav-link">⭕ 오목</a>
+    <a href="https://jinipapa.netlify.app/" class="nav-link" target="_blank" rel="noopener">📝 글자수</a>
+  </nav>
 
   <header>
     <h1>우주 침략자 퇴치전</h1>
@@ -167,7 +221,7 @@
 
     <div class="canvas-wrapper">
       <canvas id="gameCanvas" width="360" height="540"></canvas>
-      
+
       <div class="overlay" id="startOverlay">
         <h2 id="overlayTitle">우주 침략자 퇴치전</h2>
         <p style="font-size: 13px; color: #94a3b8; text-align: center;">
@@ -178,7 +232,6 @@
       </div>
     </div>
 
-    <!-- 모바일 조작부 -->
     <div class="touch-controls">
       <button class="ctrl-btn" id="leftBtn">◀ 왼쪽</button>
       <button class="ctrl-btn" id="rightBtn">오른쪽 ▶</button>
@@ -186,21 +239,22 @@
     </div>
   </div>
 
+  <aside class="ad-banner">
+    광고 영역 (Google AdSense)
+  </aside>
+
   <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
-    // 게임 상태 변수
     let score = 0;
     let lives = 3;
     let gameRunning = false;
     let animationId = null;
 
-    // 키 입력 상태
     const keys = { left: false, right: false, fire: false };
     let lastFireTime = 0;
 
-    // 플레이어 (아군 우주선)
     const player = {
       x: canvas.width / 2 - 15,
       y: canvas.height - 45,
@@ -210,12 +264,10 @@
       color: "#38bdf8"
     };
 
-    // 총알 및 적 배열
     let bullets = [];
     let enemies = [];
     let enemySpawnTimer = 0;
 
-    // 조작키 이벤트 (PC 키보드)
     window.addEventListener("keydown", (e) => {
       if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
       if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
@@ -228,7 +280,6 @@
       if (e.key === " " || e.key === "Spacebar") keys.fire = false;
     });
 
-    // 모바일 터치 조작 연결
     function bindTouchBtn(btnId, keyName) {
       const btn = document.getElementById(btnId);
       btn.addEventListener("touchstart", (e) => { e.preventDefault(); keys[keyName] = true; });
@@ -240,10 +291,9 @@
     bindTouchBtn("rightBtn", "right");
     bindTouchBtn("fireBtn", "fire");
 
-    // 총알 발사
     function shootBullet() {
       const now = Date.now();
-      if (now - lastFireTime > 180) { // 발사 간격 (ms)
+      if (now - lastFireTime > 180) {
         bullets.push({
           x: player.x + player.width / 2 - 3,
           y: player.y,
@@ -256,9 +306,8 @@
       }
     }
 
-    // 적(운석) 생성
     function spawnEnemy() {
-      const size = Math.random() * 20 + 20; // 20 ~ 40px
+      const size = Math.random() * 20 + 20;
       enemies.push({
         x: Math.random() * (canvas.width - size),
         y: -size,
@@ -269,20 +318,16 @@
       });
     }
 
-    // 게임 루프 업데이트
     function update() {
-      // 1. 플레이어 이동
       if (keys.left && player.x > 0) player.x -= player.speed;
       if (keys.right && player.x < canvas.width - player.width) player.x += player.speed;
       if (keys.fire) shootBullet();
 
-      // 2. 총알 이동
       bullets.forEach((bullet, index) => {
         bullet.y -= bullet.speed;
         if (bullet.y < -20) bullets.splice(index, 1);
       });
 
-      // 3. 적 생성 및 이동
       enemySpawnTimer++;
       if (enemySpawnTimer > 40) {
         spawnEnemy();
@@ -292,7 +337,6 @@
       enemies.forEach((enemy, eIdx) => {
         enemy.y += enemy.speed;
 
-        // 플레이어와 적 충돌 검사
         if (
           player.x < enemy.x + enemy.width &&
           player.x + player.width > enemy.x &&
@@ -305,13 +349,11 @@
           if (lives <= 0) gameOver();
         }
 
-        // 화면 바닥에 도달한 경우
         if (enemy.y > canvas.height) {
           enemies.splice(eIdx, 1);
         }
       });
 
-      // 4. 총알과 적 충돌 검사
       bullets.forEach((bullet, bIdx) => {
         enemies.forEach((enemy, eIdx) => {
           if (
@@ -329,11 +371,9 @@
       });
     }
 
-    // 화면 그리기
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // 플레이어 (삼각형 우주선)
       ctx.fillStyle = player.color;
       ctx.beginPath();
       ctx.moveTo(player.x + player.width / 2, player.y);
@@ -342,13 +382,11 @@
       ctx.closePath();
       ctx.fill();
 
-      // 총알
       bullets.forEach(b => {
         ctx.fillStyle = b.color;
         ctx.fillRect(b.x, b.y, b.width, b.height);
       });
 
-      // 적 (다이아몬드 형태)
       enemies.forEach(e => {
         ctx.fillStyle = e.color;
         ctx.beginPath();
