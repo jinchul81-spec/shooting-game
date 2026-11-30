@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우주 우주선 슈팅 게임</title>
+  <style>
+    :root {
+      --bg-color: #090d16;
+      --card-color: #1e293b;
+      --accent-color: #38bdf8;
+      --danger-color: #f43f5e;
+      --text-color: #f8fafc;
+      --border-color: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      color: var(--accent-color);
+    }
+
+    header p {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    .game-container {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--card-color);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .status-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 8px;
+      padding: 6px 12px;
+      background: var(--bg-color);
+      border-radius: 8px;
+    }
+
+    .canvas-wrapper {
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      background-color: #020617;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid var(--border-color);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 모바일 터치 조작 버튼 */
+    .touch-controls {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.2fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .ctrl-btn {
+      padding: 14px 0;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 10px;
+      background-color: var(--border-color);
+      color: var(--text-color);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .ctrl-btn:active {
+      background-color: var(--accent-color);
+      color: #090d16;
+    }
+
+    .fire-btn {
+      background-color: var(--danger-color);
+      color: #fff;
+    }
+
+    .fire-btn:active {
+      background-color: #fb7185;
+    }
+
+    /* 게임 오버 / 시작 레이어 */
+    .overlay {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(2, 6, 23, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .overlay h2 {
+      font-size: 24px;
+      color: var(--accent-color);
+    }
+
+    .start-btn {
+      padding: 12px 24px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      background-color: var(--accent-color);
+      color: #090d16;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>우주 침략자 퇴치전</h1>
+    <p>좌우로 움직이며 운석과 적을 파괴하세요!</p>
+  </header>
+
+  <div class="game-container">
+    <div class="status-bar">
+      <span>점수: <span id="score-text">0</span></span>
+      <span>목숨: <span id="lives-text">♥♥♥</span></span>
+    </div>
+
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="360" height="540"></canvas>
+      
+      <div class="overlay" id="startOverlay">
+        <h2 id="overlayTitle">우주 침략자 퇴치전</h2>
+        <p style="font-size: 13px; color: #94a3b8; text-align: center;">
+          PC: 방향키(← →) + 스페이스바(발사)<br>
+          모바일: 아래 조작 버튼 터치
+        </p>
+        <button class="start-btn" id="startBtn">게임 시작하기</button>
+      </div>
+    </div>
+
+    <!-- 모바일 조작부 -->
+    <div class="touch-controls">
+      <button class="ctrl-btn" id="leftBtn">◀ 왼쪽</button>
+      <button class="ctrl-btn" id="rightBtn">오른쪽 ▶</button>
+      <button class="ctrl-btn fire-btn" id="fireBtn">🚀 발사</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // 게임 상태 변수
+    let score = 0;
+    let lives = 3;
+    let gameRunning = false;
+    let animationId = null;
+
+    // 키 입력 상태
+    const keys = { left: false, right: false, fire: false };
+    let lastFireTime = 0;
+
+    // 플레이어 (아군 우주선)
+    const player = {
+      x: canvas.width / 2 - 15,
+      y: canvas.height - 45,
+      width: 30,
+      height: 30,
+      speed: 5,
+      color: "#38bdf8"
+    };
+
+    // 총알 및 적 배열
+    let bullets = [];
+    let enemies = [];
+    let enemySpawnTimer = 0;
+
+    // 조작키 이벤트 (PC 키보드)
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+      if (e.key === " " || e.key === "Spacebar") keys.fire = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
+      if (e.key === " " || e.key === "Spacebar") keys.fire = false;
+    });
+
+    // 모바일 터치 조작 연결
+    function bindTouchBtn(btnId, keyName) {
+      const btn = document.getElementById(btnId);
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); keys[keyName] = true; });
+      btn.addEventListener("touchend", (e) => { e.preventDefault(); keys[keyName] = false; });
+      btn.addEventListener("mousedown", () => { keys[keyName] = true; });
+      btn.addEventListener("mouseup", () => { keys[keyName] = false; });
+    }
+    bindTouchBtn("leftBtn", "left");
+    bindTouchBtn("rightBtn", "right");
+    bindTouchBtn("fireBtn", "fire");
+
+    // 총알 발사
+    function shootBullet() {
+      const now = Date.now();
+      if (now - lastFireTime > 180) { // 발사 간격 (ms)
+        bullets.push({
+          x: player.x + player.width / 2 - 3,
+          y: player.y,
+          width: 6,
+          height: 14,
+          speed: 8,
+          color: "#f43f5e"
+        });
+        lastFireTime = now;
+      }
+    }
+
+    // 적(운석) 생성
+    function spawnEnemy() {
+      const size = Math.random() * 20 + 20; // 20 ~ 40px
+      enemies.push({
+        x: Math.random() * (canvas.width - size),
+        y: -size,
+        width: size,
+        height: size,
+        speed: Math.random() * 2 + 1.5,
+        color: "#eab308"
+      });
+    }
+
+    // 게임 루프 업데이트
+    function update() {
+      // 1. 플레이어 이동
+      if (keys.left && player.x > 0) player.x -= player.speed;
+      if (keys.right && player.x < canvas.width - player.width) player.x += player.speed;
+      if (keys.fire) shootBullet();
+
+      // 2. 총알 이동
+      bullets.forEach((bullet, index) => {
+        bullet.y -= bullet.speed;
+        if (bullet.y < -20) bullets.splice(index, 1);
+      });
+
+      // 3. 적 생성 및 이동
+      enemySpawnTimer++;
+      if (enemySpawnTimer > 40) {
+        spawnEnemy();
+        enemySpawnTimer = 0;
+      }
+
+      enemies.forEach((enemy, eIdx) => {
+        enemy.y += enemy.speed;
+
+        // 플레이어와 적 충돌 검사
+        if (
+          player.x < enemy.x + enemy.width &&
+          player.x + player.width > enemy.x &&
+          player.y < enemy.y + enemy.height &&
+          player.y + player.height > enemy.y
+        ) {
+          enemies.splice(eIdx, 1);
+          lives--;
+          updateStatus();
+          if (lives <= 0) gameOver();
+        }
+
+        // 화면 바닥에 도달한 경우
+        if (enemy.y > canvas.height) {
+          enemies.splice(eIdx, 1);
+        }
+      });
+
+      // 4. 총알과 적 충돌 검사
+      bullets.forEach((bullet, bIdx) => {
+        enemies.forEach((enemy, eIdx) => {
+          if (
+            bullet.x < enemy.x + enemy.width &&
+            bullet.x + bullet.width > enemy.x &&
+            bullet.y < enemy.y + enemy.height &&
+            bullet.y + bullet.height > enemy.y
+          ) {
+            bullets.splice(bIdx, 1);
+            enemies.splice(eIdx, 1);
+            score += 10;
+            updateStatus();
+          }
+        });
+      });
+    }
+
+    // 화면 그리기
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 플레이어 (삼각형 우주선)
+      ctx.fillStyle = player.color;
+      ctx.beginPath();
+      ctx.moveTo(player.x + player.width / 2, player.y);
+      ctx.lineTo(player.x, player.y + player.height);
+      ctx.lineTo(player.x + player.width, player.y + player.height);
+      ctx.closePath();
+      ctx.fill();
+
+      // 총알
+      bullets.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, b.y, b.width, b.height);
+      });
+
+      // 적 (다이아몬드 형태)
+      enemies.forEach(e => {
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.moveTo(e.x + e.width / 2, e.y);
+        ctx.lineTo(e.x + e.width, e.y + e.height / 2);
+        ctx.lineTo(e.x + e.width / 2, e.y + e.height);
+        ctx.lineTo(e.x, e.y + e.height / 2);
+        ctx.closePath();
+        ctx.fill();
+      });
+    }
+
+    function gameLoop() {
+      if (!gameRunning) return;
+      update();
+      draw();
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function updateStatus() {
+      document.getElementById("score-text").textContent = score;
+      document.getElementById("lives-text").textContent = "♥".repeat(Math.max(0, lives));
+    }
+
+    function startGame() {
+      score = 0;
+      lives = 3;
+      bullets = [];
+      enemies = [];
+      player.x = canvas.width / 2 - 15;
+      gameRunning = true;
+      updateStatus();
+      document.getElementById("startOverlay").style.display = "none";
+      gameLoop();
+    }
+
+    function gameOver() {
+      gameRunning = false;
+      cancelAnimationFrame(animationId);
+      document.getElementById("overlayTitle").textContent = "게임 오버!";
+      document.getElementById("startBtn").textContent = "다시 도전하기";
+      document.getElementById("startOverlay").style.display = "flex";
+    }
+
+    document.getElementById("startBtn").addEventListener("click", startGame);
+  </script>
+</body>
+</html>
