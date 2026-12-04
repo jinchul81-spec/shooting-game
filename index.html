@@ -139,6 +139,20 @@
       touch-action: manipulation;
     }
 
+    /* 휴대폰 화면 맞춤: 게임 화면과 조작 버튼이 한 화면에 들어오게 */
+    @media (max-width: 480px) {
+      body { padding: 10px; }
+      .game-nav { flex-wrap: nowrap; margin-bottom: 8px; gap: 4px; }
+      .nav-link { min-width: 0; padding: 8px 2px; font-size: 11px; white-space: nowrap; }
+      header { margin-bottom: 8px; }
+      header h1 { font-size: 19px; }
+      header p { display: none; }
+      .game-container { padding: 8px; }
+      .canvas-wrapper { width: min(100%, calc((100vh - 220px) * 2 / 3)); width: min(100%, calc((100dvh - 220px) * 2 / 3)); }
+      .touch-controls { margin-top: 8px; }
+      .ctrl-btn { padding: 16px 0; }
+    }
+
     .ctrl-btn:active {
       background-color: var(--accent-color);
       color: #090d16;
@@ -284,6 +298,8 @@
       const btn = document.getElementById(btnId);
       btn.addEventListener("touchstart", (e) => { e.preventDefault(); keys[keyName] = true; });
       btn.addEventListener("touchend", (e) => { e.preventDefault(); keys[keyName] = false; });
+      btn.addEventListener("touchcancel", () => { keys[keyName] = false; });
+      btn.addEventListener("mouseleave", () => { keys[keyName] = false; });
       btn.addEventListener("mousedown", () => { keys[keyName] = true; });
       btn.addEventListener("mouseup", () => { keys[keyName] = false; });
     }
